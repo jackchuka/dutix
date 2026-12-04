@@ -98,6 +98,12 @@ func LoadDefaultsFile(r io.Reader) (*DefaultsFile, error) {
 	if f.Version != DefaultsFileVersion {
 		return nil, fmt.Errorf("unsupported defaults file version %d: expected %d", f.Version, DefaultsFileVersion)
 	}
+	var extra yaml.Node
+	if err := decoder.Decode(&extra); err == nil {
+		return nil, fmt.Errorf("invalid defaults file: expected a single YAML document")
+	} else if !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("invalid defaults file: %w", err)
+	}
 
 	// A target listed under two apps has no single desired default
 	owners := make(map[string]string)

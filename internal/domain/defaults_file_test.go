@@ -50,6 +50,8 @@ func TestLoadDefaultsFile_Invalid(t *testing.T) {
 		wantErr string
 	}{
 		{name: "empty", input: "", wantErr: "defaults file is empty"},
+		{name: "second document", input: "version: 1\ndefaults: {}\n---\nversion: 1\n", wantErr: "expected a single YAML document"},
+		{name: "malformed second document", input: "version: 1\ndefaults: {}\n---\nbroken: [\n", wantErr: "invalid defaults file"},
 		{name: "wrong version", input: "version: 2\ndefaults: {}\n", wantErr: "unsupported defaults file version 2"},
 		{name: "missing version", input: "defaults: {}\n", wantErr: "unsupported defaults file version 0"},
 		{name: "unknown field", input: "version: 1\ndefault: {}\n", wantErr: "field default not found"},
@@ -68,5 +70,12 @@ func TestLoadDefaultsFile_Invalid(t *testing.T) {
 				t.Errorf("LoadDefaultsFile() error = %v, want containing %q", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestLoadDefaultsFile_TrailingComment(t *testing.T) {
+	_, err := LoadDefaultsFile(strings.NewReader("version: 1\ndefaults: {}\n...\n\n# end of file\n"))
+	if err != nil {
+		t.Fatal(err)
 	}
 }
