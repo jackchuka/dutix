@@ -51,7 +51,7 @@ Examples:
 				return fmt.Errorf("failed to get default types: %w", err)
 			}
 
-			if ctx.QuietMode {
+			if ctx.QuietMode && ctx.Table() {
 				return nil
 			}
 

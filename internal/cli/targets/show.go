@@ -76,6 +76,10 @@ Examples:
 				return fmt.Errorf("unknown target kind: %s", targetKind)
 			}
 
+			if ctx.QuietMode && ctx.Table() {
+				return nil
+			}
+
 			// Create target for formatter
 			targetObj := domain.Target{
 				Kind:       targetKind,
@@ -83,12 +87,8 @@ Examples:
 			}
 
 			// Display using formatter
-			if !ctx.QuietMode {
-				f := ctx.Formatter()
-				return f.FormatTargetDetails(targetObj, defaultApp, utis, availableApps)
-			}
-
-			return nil
+			f := ctx.Formatter()
+			return f.FormatTargetDetails(targetObj, defaultApp, utis, availableApps)
 		},
 	}
 
