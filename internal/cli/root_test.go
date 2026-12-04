@@ -8,6 +8,9 @@ import (
 	"testing"
 
 	"github.com/jackchuka/dutix/internal/cli/shared"
+	"github.com/jackchuka/dutix/internal/macos"
+	mocks "github.com/jackchuka/dutix/internal/macos/mock"
+	"go.uber.org/mock/gomock"
 	"gopkg.in/yaml.v3"
 )
 
@@ -115,6 +118,49 @@ func TestRun_Envelope(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRun_QuietShowPreservesOutput(t *testing.T) {
+	const appPath = "/Applications/Example.app"
+	bridge := mocks.NewMockBridge(gomock.NewController(t))
+	bridge.EXPECT().ListAllApplications().Return([]macos.AppInfo{{Name: "Example", Path: appPath}}, nil).AnyTimes()
+	bridge.EXPECT().ListSupportedDocumentTypes(appPath).Return(nil, nil).AnyTimes()
+	bridge.EXPECT().ListDefaultDocumentTypesForApp(appPath).Return(nil, nil).AnyTimes()
+	bridge.EXPECT().ResolveUTIsForExtension("txt").Return([]string{"public.plain-text"}, nil).AnyTimes()
+	bridge.EXPECT().GetDefaultAppForUTI("public.plain-text").Return(appPath, nil).AnyTimes()
+	bridge.EXPECT().ListAppsForUTI("public.plain-text").Return([]string{appPath}, nil).AnyTimes()
+
+	for _, cmd := range []struct{ group, arg, field string }{
+		{"apps", "Example", "app"},
+		{"targets", "txt", "default_app"},
+	} {
+		for _, format := range []string{"json", "yaml"} {
+			t.Run(cmd.group+"/"+format, func(t *testing.T) {
+				args := []string{cmd.group, "show", cmd.arg, "--output", format}
+				var normal, quiet, stderr bytes.Buffer
+				if code := run(args, &normal, &stderr, bridge); code != 0 {
+					t.Fatalf("show exited %d: %s", code, &stderr)
+				}
+				if code := run(append(args, "--quiet"), &quiet, &stderr, bridge); code != 0 {
+					t.Fatalf("quiet show exited %d: %s", code, &stderr)
+				}
+				if !bytes.Equal(normal.Bytes(), quiet.Bytes()) {
+					t.Fatalf("quiet output = %q, want %q", quiet.String(), normal.String())
+				}
+				var env envelope
+				decode := json.Unmarshal
+				if format == "yaml" {
+					decode = yaml.Unmarshal
+				}
+				if err := decode(quiet.Bytes(), &env); err != nil {
+					t.Fatal(err)
+				}
+				if env.Command != cmd.group+" show" || env.Data[cmd.field] == nil {
+					t.Errorf("unexpected envelope: %+v", env)
+				}
+			})
+		}
 	}
 }
 

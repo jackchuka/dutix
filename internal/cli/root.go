@@ -20,8 +20,12 @@ import (
 // yaml, it prints one envelope to stdout holding the command's data, its
 // error, or both; errors also go to stderr.
 func Run(args []string, stdout, stderr io.Writer) int {
+	return run(args, stdout, stderr, macos.NewBridge())
+}
+
+func run(args []string, stdout, stderr io.Writer, bridge macos.Bridge) int {
 	result := &shared.Result{}
-	root := newRootCommand(result)
+	root := newRootCommand(result, bridge)
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
@@ -53,7 +57,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	return shared.ExitCode(err)
 }
 
-func newRootCommand(result *shared.Result) *cobra.Command {
+func newRootCommand(result *shared.Result, bridge macos.Bridge) *cobra.Command {
 	var debugMode bool
 	var quietMode bool
 	var outputMode string
@@ -79,7 +83,7 @@ for file types, UTIs, and URL schemes on macOS.`,
 
 			// Initialize CLI context with services
 			ctx := &shared.Context{
-				Bridge:     macos.NewBridge(),
+				Bridge:     bridge,
 				DebugMode:  debugMode,
 				QuietMode:  quietMode,
 				OutputMode: strings.ToLower(outputMode),
