@@ -136,6 +136,39 @@ func TestPlanner_BuildPlan(t *testing.T) {
 	}
 }
 
+func TestPlanner_BuildMigrationPlan(t *testing.T) {
+	bridge := mocks.NewMockBridge(gomock.NewController(t))
+	// The same extension can resolve to UTIs owned by different apps.
+	utis := []string{"test.source", "test.other", "test.copy", "test.unset", "test.destination"}
+	bridge.EXPECT().ResolveUTIsForExtension("txt").Return(utis, nil)
+	bridge.EXPECT().GetDefaultAppForUTI("test.source").Return(TextEditApp.Path, nil)
+	bridge.EXPECT().GetDefaultAppForUTI("test.other").Return(SafariApp.Path, nil)
+	const copyPath = "/Other/TextEdit.app"
+	bridge.EXPECT().GetDefaultAppForUTI("test.copy").Return(copyPath, nil)
+	bridge.EXPECT().AppInfoAtPath(copyPath).Return(macos.AppInfo{BundleID: "COM.APPLE.TEXTEDIT"}, nil)
+	stubBundleIDs(bridge)
+	bridge.EXPECT().GetDefaultAppForUTI("test.unset").Return("", errors.New("no handler"))
+	bridge.EXPECT().GetDefaultAppForUTI("test.destination").Return(VSCodeApp.Path, nil)
+
+	plan, err := NewPlanner(bridge).BuildMigrationPlan(TextEditApp, VSCodeApp, []Target{TxtExtensionTarget})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Items) != 2 || plan.Items[0].Target.Identifier != "test.source" || plan.Items[1].Target.Identifier != "test.copy" {
+		t.Errorf("expected only the source app's two defaults, got %+v", plan.Items)
+	}
+}
+
+func TestPlanner_BuildMigrationPlan_NoSourceDefaults(t *testing.T) {
+	bridge := mocks.NewMockBridge(gomock.NewController(t))
+	stubBundleIDs(bridge)
+	bridge.EXPECT().GetDefaultAppForUTI("public.plain-text").Return(SafariApp.Path, nil)
+	_, err := NewPlanner(bridge).BuildMigrationPlan(TextEditApp, VSCodeApp, []Target{PlainTextUTITarget})
+	if !errors.Is(err, ErrPlanNoValidItems) {
+		t.Fatalf("got %v, want ErrPlanNoValidItems", err)
+	}
+}
+
 func TestPlanner_BuildPlan_NoOpFiltering(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	bridge := mocks.NewMockBridge(ctrl)

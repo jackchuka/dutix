@@ -85,7 +85,7 @@ Examples:
 				return nothingToMigrate(fmt.Sprintf("%s does not declare any document type associations.", fromApp.Name))
 			}
 
-			// Only migrate extensions that target app actually supports
+			// The source app's declared extensions are candidates for migration.
 			var targets []domain.Target
 
 			// ignore duplicate extensions
@@ -109,14 +109,10 @@ Examples:
 			}
 
 			// Build plan
-			plan, err := ctx.Planner.BuildPlan(toApp, targets)
+			plan, err := ctx.Planner.BuildMigrationPlan(fromApp, toApp, targets)
 			if err != nil {
-				// Check if all extensions were filtered out due to system UTIs
 				if err == domain.ErrPlanNoValidItems {
-					return nothingToMigrate(
-						fmt.Sprintf("No file types to migrate from %s to %s.", fromApp.Name, toApp.Name),
-						"Note: Some extensions may have been skipped because they resolve to system-internal UTIs.",
-					)
+					return nothingToMigrate(fmt.Sprintf("No file types to migrate from %s to %s.", fromApp.Name, toApp.Name))
 				}
 				return fmt.Errorf("failed to build migration plan: %w", err)
 			}

@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jackchuka/dutix/internal/macos"
@@ -129,6 +130,32 @@ func (p *Planner) BuildPlan(desiredApp *App, targets []Target) (*Plan, error) {
 		return nil, ErrPlanNoValidItems
 	}
 
+	return plan, nil
+}
+
+// BuildMigrationPlan limits a plan to defaults currently held by the source app.
+// Check each resolved UTI since an extension can have several different handlers.
+func (p *Planner) BuildMigrationPlan(from, to *App, targets []Target) (*Plan, error) {
+	if from == nil {
+		return nil, fmt.Errorf("source app cannot be nil")
+	}
+	plan, err := p.BuildPlan(to, targets)
+	if err != nil {
+		return nil, err
+	}
+	plan.Items = slices.DeleteFunc(plan.Items, func(item PlanItem) bool {
+		current := item.CurrentApp
+		if current == nil {
+			return true
+		}
+		if current.Path == from.Path {
+			return false
+		}
+		return from.BundleID == "" || !strings.EqualFold(p.bundleIDAt(current.Path), from.BundleID)
+	})
+	if len(plan.Items) == 0 {
+		return nil, ErrPlanNoValidItems
+	}
 	return plan, nil
 }
 
